@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { AskForMoreBidsButton } from "@/components/broker/AskForMoreBidsButton";
 import { BidComparisonView } from "@/components/broker/BidComparisonView";
 import { DEAL_STATUS_DISPLAY } from "@/lib/deal-status-display";
+import { BidMatrix } from "@/components/copilot/BidMatrix";
+import { compareBids } from "@/lib/copilot/bid-comparison";
 
 export default async function DealBidsPage({ params }: { params: { dealId: string } }) {
   const deal = await getDealStore().get(params.dealId);
@@ -55,7 +57,22 @@ export default async function DealBidsPage({ params }: { params: { dealId: strin
         </p>
       )}
 
-      <div className="mt-8">
+      {deal.bids.length > 0 && (
+        <div className="mt-8">
+          <BidMatrix
+            dealId={deal.id}
+            initialComparison={compareBids(deal)}
+            snapshotHash={deal.snapshotHash}
+            version={deal.version}
+            canDecide={deal.status !== "Closed" && !deal.bids.some((bid) => bid.bidStatus === "Accepted")}
+          />
+        </div>
+      )}
+
+      <div className="mt-10">
+        {deal.bids.length > 0 && (
+          <h2 className="mb-4 text-lg font-semibold tracking-tight text-primary">Bid by bid</h2>
+        )}
         <BidComparisonView
           dealId={deal.id}
           companyName={deal.target.companyName}

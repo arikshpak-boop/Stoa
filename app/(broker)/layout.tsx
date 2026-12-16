@@ -3,6 +3,7 @@ import { getServerSession } from "@/lib/get-session";
 import { roleHomePath } from "@/lib/session";
 import { TopNav } from "@/components/layout/TopNav";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { CommandBar } from "@/components/copilot/CommandBar";
 
 export default function BrokerLayout({ children }: { children: React.ReactNode }) {
   const session = getServerSession();
@@ -34,6 +35,7 @@ export default function BrokerLayout({ children }: { children: React.ReactNode }
         <Sidebar portal="broker" />
         <main id="main-content" className="flex-1 overflow-y-auto bg-muted">{children}</main>
       </div>
+      <CommandBar />
     </div>
   );
 }

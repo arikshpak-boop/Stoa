@@ -49,6 +49,41 @@ Then open http://localhost:3000.
   isolating broker organizations from each other and gating carrier visibility to deals
   that have left Draft status.
 
+## AI Copilot (EPIC-08)
+
+Four AI-assisted activities for the deal maker, built on one shared service (`lib/copilot/`):
+
+- **Deal briefing and guided verification**: the Verification Workspace opens on what was
+  read and asks only for the exceptions. Fields are banded by confidence (>= 0.90 auto,
+  0.72-0.89 check, 0.50-0.71 review required, below 0.50 or no citable source = failed).
+  A new submission with unresolved fields is created as `Draft` and is invisible to carriers
+  until it is released.
+- **Ask the data room**: the command bar (Ctrl/Cmd+K on any deal screen) answers with cited
+  statements or returns `NO_SOURCE` with no generated text.
+- **Underwriting call prep**: the 25 standard answers are `AI_DRAFT` until the deal maker
+  confirms them; carriers only see `VERIFIED` and `ANSWERED` items. Referred questions are
+  raised as open questions automatically.
+- **Bid comparison**: a normalized matrix, a weighted ranking, a client memo draft, and a
+  review screen in front of Accept and Decline.
+
+Three hard gates need an explicit human action: release to carriers, confirming an answer for
+carriers, and accepting a bid. Every copilot action writes an append-only `CopilotEvent`
+(`GET /api/v1/deals/:dealId/copilot/events`).
+
+Routes (all under `/api/v1/deals/:dealId`, deal-maker roles only):
+`copilot/briefing`, `copilot/ask`, `copilot/instructions`, `copilot/next-action`,
+`copilot/events`, `copilot/seller-requests`, `verification/queue`, `verification/release`,
+`fields/:fieldKey/decision`, `uw-call/prep`, `uw-call/questions/:n/confirm`,
+`uw-call/categories/:category/confirm`, `bids/comparison`, `bids/comparison/memo`,
+`bids/:bidId/decision`.
+
+**Mock scope.** Like the rest of the platform, the copilot engine is deterministic
+(`COPILOT_ENGINE_VERSION = "stoa-copilot-mock-1"`): no model is called and no document text is
+stored, so "ask" retrieves over the structured deal data (extracted fields, risk matrix,
+exclusions, bids, answered questions), and the underwriting drafts come from the template
+engine in `lib/underwriting.ts`. The contracts (citation, statuses, gates, events) are the real
+ones a model-backed engine would plug into.
+
 ## Immutability Model
 
 Submitting a deal computes a SHA-256 snapshot hash over the deal metadata, warranty

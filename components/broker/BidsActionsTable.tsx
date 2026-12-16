@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/premium";
+import { BidDecisionDialog, type BidDecisionTerms } from "@/components/copilot/BidDecisionDialog";
 import type { Bid } from "@/lib/types";
 
 const BID_STATUS_VARIANT: Record<Bid["bidStatus"], "muted" | "success" | "destructive"> = {
@@ -19,28 +18,35 @@ interface BidsActionsTableProps {
   dealId: string;
   bids: Bid[];
   currency: string;
+  snapshotHash: string;
+  version: number;
 }
 
-export function BidsActionsTable({ dealId, bids, currency }: BidsActionsTableProps) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [actingBidId, setActingBidId] = useState<string | null>(null);
+function termsOf(bid: Bid): BidDecisionTerms {
+  return {
+    bidId: bid.id,
+    carrierName: bid.carrierName,
+    limitAmount: bid.limitAmount,
+    limitPercentOfEv: bid.limitPercentOfEv,
+    rateOnLinePercent: bid.rateOnLinePercent,
+    grossPremium: bid.premiumTotal,
+    underwritingFees: bid.underwritingFees,
+    retentionAmount: bid.retentionAmount,
+    retentionTrigger: bid.retentionTrigger,
+    expenseCap: bid.expenseCap,
+    policyExpiration: bid.policyExpiration,
+    exclusionCount:
+      (bid.requestedExclusions ?? []).length + (bid.libraryExclusions ?? []).length + (bid.customExclusions ?? []).length,
+  };
+}
 
+/**
+ * Accept and Decline open a review screen rather than acting on the click:
+ * the deal maker sees the full terms and confirms once, and the decision is
+ * written to the audit trail.
+ */
+export function BidsActionsTable({ dealId, bids, currency, snapshotHash, version }: BidsActionsTableProps) {
   const hasAcceptedBid = bids.some((bid) => bid.bidStatus === "Accepted");
-
-  async function updateStatus(bidId: string, bidStatus: "Accepted" | "Declined") {
-    setActingBidId(bidId);
-    try {
-      await fetch(`/api/v1/deals/${dealId}/bids/${bidId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bidStatus }),
-      });
-      startTransition(() => router.refresh());
-    } finally {
-      setActingBidId(null);
-    }
-  }
 
   return (
     <div className="rounded-lg border border-border bg-white">
@@ -76,23 +82,34 @@ export function BidsActionsTable({ dealId, bids, currency }: BidsActionsTablePro
               <TableCell className="text-right">
                 {bid.bidStatus === "Pending" && !hasAcceptedBid && (
                   <div className="flex justify-end gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isPending && actingBidId === bid.id}
-                      onClick={() => updateStatus(bid.id, "Declined")}
-                    >
-                      <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                      Decline
-                    </Button>
-                    <Button
-                      size="sm"
-                      disabled={isPending && actingBidId === bid.id}
-                      onClick={() => updateStatus(bid.id, "Accepted")}
-                    >
-                      <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                      Accept
-                    </Button>
+                    <BidDecisionDialog
+                      dealId={dealId}
+                      mode="DECLINE"
+                      terms={termsOf(bid)}
+                      currency={currency}
+                      snapshotHash={snapshotHash}
+                      version={version}
+                      trigger={
+                        <Button size="sm" variant="outline">
+                          <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                          Decline
+                        </Button>
+                      }
+                    />
+                    <BidDecisionDialog
+                      dealId={dealId}
+                      mode="ACCEPT"
+                      terms={termsOf(bid)}
+                      currency={currency}
+                      snapshotHash={snapshotHash}
+                      version={version}
+                      trigger={
+                        <Button size="sm">
+                          <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                          Accept
+                        </Button>
+                      }
+                    />
                   </div>
                 )}
               </TableCell>

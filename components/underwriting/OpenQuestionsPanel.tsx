@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { MessageCircleQuestion, Send } from "lucide-react";
+import { MessageCircleQuestion, Send, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +25,47 @@ export function OpenQuestionsPanel({ dealId, questions, mode, carrierName }: Ope
   const [draft, setDraft] = useState("");
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
+
+  /**
+   * Asks the copilot for a cited starting point and puts it in the reply
+   * box. It is only ever a draft: nothing reaches the carrier until the deal
+   * maker presses Send Answer.
+   */
+  async function draftReply(questionId: string, questionText: string) {
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/v1/deals/${dealId}/copilot/ask`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: questionText, screen: "underwriting-call" }),
+      });
+      const data = (await response.json()) as {
+        status?: "OK" | "NO_SOURCE";
+        statements?: Array<{ text: string; citations: Array<{ documentName: string; pageRef?: number }> }>;
+        suggestedDocumentType?: string | null;
+      };
+      if (!response.ok || data.status !== "OK" || !data.statements?.length) {
+        setDraftNotes((notes) => ({
+          ...notes,
+          [questionId]: `No source found in the data room${data.suggestedDocumentType ? `. This would normally come from ${data.suggestedDocumentType}` : ""}. Confirm with your insured and write the answer yourself.`,
+        }));
+        return;
+      }
+      const text = data.statements
+        .map((s) => {
+          const source = s.citations[0];
+          return source ? `${s.text} (Source: ${source.documentName}${source.pageRef ? `, p.${source.pageRef}` : ""})` : s.text;
+        })
+        .join("\n");
+      setAnswerDrafts((drafts) => ({ ...drafts, [questionId]: text }));
+      setDraftNotes((notes) => ({ ...notes, [questionId]: "Copilot draft from this deal's data. Check it with your insured and edit before sending." }));
+    } catch {
+      setDraftNotes((notes) => ({ ...notes, [questionId]: "The copilot is unavailable. Write the answer yourself." }));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submitQuestion() {
     if (!draft.trim() || !carrierName) return;
@@ -109,10 +150,17 @@ export function OpenQuestionsPanel({ dealId, questions, mode, carrierName }: Ope
                   onChange={(event) => setAnswerDrafts((drafts) => ({ ...drafts, [q.id]: event.target.value }))}
                   rows={3}
                 />
-                <Button size="sm" disabled={busy || !(answerDrafts[q.id] ?? "").trim()} onClick={() => submitAnswer(q.id)}>
-                  <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                  Send Answer
-                </Button>
+                {draftNotes[q.id] && <p className="text-xs text-muted-foreground">{draftNotes[q.id]}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" disabled={busy || !(answerDrafts[q.id] ?? "").trim()} onClick={() => submitAnswer(q.id)}>
+                    <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    Send Answer
+                  </Button>
+                  <Button size="sm" variant="neutral" disabled={busy} onClick={() => draftReply(q.id, q.question)}>
+                    <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    Draft reply
+                  </Button>
+                </div>
               </div>
             )}
           </div>
