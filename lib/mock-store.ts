@@ -334,6 +334,12 @@ interface DealStore {
   updateDealStatus(dealId: string, status: Deal["status"]): Promise<Deal | undefined>;
   recordBidRequest(dealId: string): Promise<Deal | undefined>;
   addDocuments(dealId: string, documents: VdrDocument[]): Promise<Deal | undefined>;
+  /**
+   * Read-modify-write for features that own a slice of the deal (the AI
+   * Copilot). The mutator returns the next deal, or undefined to leave the
+   * stored deal untouched.
+   */
+  update(dealId: string, mutate: (deal: Deal) => Deal | undefined): Promise<Deal | undefined>;
   overrideDocumentClassification(
     dealId: string,
     documentId: string,
@@ -510,6 +516,15 @@ class InMemoryDealStore implements DealStore {
     return updated;
   }
 
+  async update(dealId: string, mutate: (deal: Deal) => Deal | undefined): Promise<Deal | undefined> {
+    const deal = this.deals.get(dealId);
+    if (!deal) return undefined;
+    const updated = mutate(deal);
+    if (!updated) return deal;
+    this.deals.set(dealId, updated);
+    return updated;
+  }
+
   async overrideDocumentClassification(
     dealId: string,
     documentId: string,
@@ -660,6 +675,16 @@ class RedisDealStore implements DealStore {
     const deal = await this.get(dealId);
     if (!deal) return undefined;
     const updated = applyDocumentAdd(deal, documents);
+    await redis!.set(dealKey(dealId), updated);
+    return updated;
+  }
+
+  async update(dealId: string, mutate: (deal: Deal) => Deal | undefined): Promise<Deal | undefined> {
+    await this.ensureSeeded();
+    const deal = await this.get(dealId);
+    if (!deal) return undefined;
+    const updated = mutate(deal);
+    if (!updated) return deal;
     await redis!.set(dealKey(dealId), updated);
     return updated;
   }

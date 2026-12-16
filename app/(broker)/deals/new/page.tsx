@@ -95,10 +95,14 @@ export default function NewDealPage() {
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
           <CheckCircle2 className="h-7 w-7 text-success" aria-hidden="true" />
         </div>
-        <h1 className="mt-5 text-2xl font-semibold tracking-tight text-primary">Submission Successful</h1>
+        <h1 className="mt-5 text-2xl font-semibold tracking-tight text-primary">
+          {submittedDeal.status === "Draft" ? "Submission Saved: Review Needed" : "Submission Successful"}
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {submittedDeal.target.companyName} has been extracted, risk-scored, and locked as an immutable snapshot.
-          It's now visible to carriers on the marketplace.
+          {submittedDeal.target.companyName} has been extracted, risk-scored, and locked as an immutable snapshot.{" "}
+          {submittedDeal.status === "Draft"
+            ? "Some extracted fields need your review before carriers can see it. Open the deal to resolve them."
+            : "It's now visible to carriers on the marketplace."}
         </p>
 
         <div className="mt-6 rounded-md border border-border bg-muted/60 p-4 text-left text-sm">

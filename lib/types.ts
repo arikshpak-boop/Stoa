@@ -1,4 +1,5 @@
 import type { DDQualityAssessment } from "./dd-quality";
+import type { DealCopilotState } from "./copilot/types";
 
 export type DealStatus = "Draft" | "Submitted" | "Analyzed" | "Closed";
 
@@ -197,6 +198,11 @@ export interface UnderwritingOpenQuestion {
   askedAt: string;
   answer: string | null;
   answeredAt: string | null;
+  /**
+   * Set when the copilot raised this question because one of the 25 standard
+   * underwriting questions could not be answered from the data room.
+   */
+  briefingQuestionNumber?: number;
 }
 
 /** Which carriers on the panel a deal maker chose to present a deal to. */
@@ -237,6 +243,8 @@ export interface Deal {
   distribution?: DealDistribution;
   /** When the deal maker last re-solicited the panel for bids. */
   lastBidRequestAt?: string;
+  /** AI Copilot state: human decisions, steering and the audit trail. */
+  copilot?: DealCopilotState;
   ddQuality: DDQualityAssessment;
   version: number;
   snapshotHash: string;

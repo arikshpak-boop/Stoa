@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDealStore } from "@/lib/mock-store";
 import { runMockExtraction, type ExtractionRequestPayload } from "@/lib/extraction";
 import { isPanelCarrierId } from "@/lib/carriers";
+import { ensureReferredOpenQuestions } from "@/lib/copilot/uw-prep";
+import { submissionBlockers } from "@/lib/copilot/verification";
 import type { Deal, Sector } from "@/lib/types";
 
 const VALID_SECTORS: readonly Sector[] = [
@@ -78,7 +80,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<{ deal: D
   const extraction = runMockExtraction(payload);
 
   const store = getDealStore();
-  const deal = await store.create({
+  const created = await store.create({
     organizationName: payload.organizationName,
     target: {
       companyName: payload.companyName,
@@ -99,13 +101,25 @@ export async function POST(request: NextRequest): Promise<NextResponse<{ deal: D
       signingDate: extraction.signingDate,
       scheduledClosingDate: extraction.scheduledClosingDate,
     },
-    status: "Submitted",
+    // Created as a draft; released below only if no field needs a person.
+    status: "Draft",
     documents: payload.documents,
     missingDisclosuresByWarranty: extraction.missingDisclosuresByWarranty,
     bids: [],
     distributionCarrierIds: Array.from(new Set(carrierIds)),
     fieldConfidence: extraction.fieldConfidence,
   });
+
+  // Hard gate: a submission with unresolved low-confidence fields stays a
+  // draft, invisible to carriers, until the deal maker resolves them in the
+  // Verification Workspace. A clean extraction is released straight away and
+  // underwriting call prep runs on the locked snapshot.
+  const deal =
+    (await store.update(created.id, (current) => {
+      if (submissionBlockers(current).length > 0) return undefined;
+      const released: Deal = { ...current, status: "Submitted" };
+      return ensureReferredOpenQuestions(released)?.deal ?? released;
+    })) ?? created;
 
   return NextResponse.json({ deal }, { status: 201 });
 }

@@ -14,6 +14,21 @@ import { BidsActionsTable } from "@/components/broker/BidsActionsTable";
 import { DealDocumentsPanel } from "@/components/broker/DealDocumentsPanel";
 import { RiskCategoryHeatmap } from "@/components/risk/RiskCategoryHeatmap";
 import { DealHealthSummary } from "@/components/risk/DealHealthSummary";
+import { NextActionCard } from "@/components/copilot/NextActionCard";
+import { VerificationPanel } from "@/components/copilot/VerificationPanel";
+import { nextBestAction } from "@/lib/copilot/next-action";
+import { buildDealBriefing, verificationQueue } from "@/lib/copilot/verification";
+import { DEAL_STATUS_DISPLAY } from "@/lib/deal-status-display";
+
+const SECTORS = [
+  "SaaS / Technology",
+  "Manufacturing",
+  "Healthcare",
+  "Financial Services",
+  "Consumer & Retail",
+  "Energy & Natural Resources",
+  "Business Services",
+] as const;
 
 export default async function DealDetailPage({ params }: { params: { dealId: string } }) {
   const deal = await getDealStore().get(params.dealId);
@@ -32,7 +47,9 @@ export default async function DealDetailPage({ params }: { params: { dealId: str
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight text-primary">{deal.target.companyName}</h1>
-            <Badge>{deal.status}</Badge>
+            <Badge variant={DEAL_STATUS_DISPLAY[deal.status].badgeVariant}>
+              {deal.status === "Draft" ? "Draft: not visible to carriers" : deal.status}
+            </Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {deal.target.jurisdiction} · {deal.target.sector} · {formatCurrency(deal.financials.enterpriseValue, deal.financials.currency)} EV
@@ -57,6 +74,10 @@ export default async function DealDetailPage({ params }: { params: { dealId: str
             </Link>
           </Button>
         </div>
+      </div>
+
+      <div className="mt-6">
+        <NextActionCard action={nextBestAction(deal)} />
       </div>
 
       <div className="mt-6">
@@ -168,7 +189,13 @@ export default async function DealDetailPage({ params }: { params: { dealId: str
           Competitive bids from carriers reviewing this submission — accept a bid to close the deal and route the winning carrier to policy activation.
         </p>
         <div className="mt-4">
-          <BidsActionsTable dealId={deal.id} bids={deal.bids} currency={deal.financials.currency} />
+          <BidsActionsTable
+            dealId={deal.id}
+            bids={deal.bids}
+            currency={deal.financials.currency}
+            snapshotHash={deal.snapshotHash}
+            version={deal.version}
+          />
         </div>
       </div>
 
@@ -176,14 +203,29 @@ export default async function DealDetailPage({ params }: { params: { dealId: str
         <DealDocumentsPanel dealId={deal.id} documents={deal.documents} />
       </div>
 
-      <div className="mt-8">
+      <div id="verification" className="mt-8 scroll-mt-6">
         <h2 className="text-lg font-semibold tracking-tight text-primary">Verification Workspace</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Confirm each extracted field against its source attribution before the submission is routed to carriers.
+          The copilot has read the data room. Review what it flagged, confirm the rest in one click, and correct
+          anything by hand.
         </p>
         <div className="mt-4">
-          <VerificationSplitView deal={deal} />
+          <VerificationPanel
+            dealId={deal.id}
+            status={deal.status}
+            briefing={buildDealBriefing(deal)}
+            queue={verificationQueue(deal)}
+            sectors={SECTORS}
+          />
         </div>
+        <details className="mt-6">
+          <summary className="cursor-pointer text-sm font-semibold text-accent">
+            Open the source viewer to check a field against its document
+          </summary>
+          <div className="mt-4">
+            <VerificationSplitView deal={deal} />
+          </div>
+        </details>
       </div>
     </div>
   );

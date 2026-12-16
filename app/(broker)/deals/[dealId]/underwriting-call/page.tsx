@@ -2,20 +2,27 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, PhoneCall } from "lucide-react";
 import { getDealStore } from "@/lib/mock-store";
-import { generateUnderwritingBriefing } from "@/lib/underwriting";
+import { UNDERWRITING_CATEGORIES } from "@/lib/underwriting";
+import { ensureReferredOpenQuestions, prepareUwAnswers, summarizeUwPrep } from "@/lib/copilot/uw-prep";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { UnderwritingBriefing } from "@/components/underwriting/UnderwritingBriefing";
+import { UwPrepPanel } from "@/components/copilot/UwPrepPanel";
 import { OpenQuestionsPanel } from "@/components/underwriting/OpenQuestionsPanel";
 
 export default async function BrokerUnderwritingCallPage({ params }: { params: { dealId: string } }) {
-  const deal = await getDealStore().get(params.dealId);
+  // Prep is ready when the page opens: referred standard questions are raised
+  // as open questions here for deals created before call prep existed.
+  const store = getDealStore();
+  const deal =
+    (await store.update(params.dealId, (current) =>
+      current.status === "Draft" ? undefined : ensureReferredOpenQuestions(current)?.deal,
+    )) ?? (await store.get(params.dealId));
 
   if (!deal) {
     notFound();
   }
 
-  const briefing = generateUnderwritingBriefing(deal);
+  const answers = prepareUwAnswers(deal);
   const questions = deal.underwritingQuestions ?? [];
   const pendingCount = questions.filter((q) => q.answer === null).length;
 
@@ -39,18 +46,24 @@ export default async function BrokerUnderwritingCallPage({ params }: { params: {
         tighter premiums.
       </p>
 
-      <div className="mt-8">
+      <div id="open-questions" className="mt-8 scroll-mt-6">
         <OpenQuestionsPanel dealId={deal.id} questions={questions} mode="broker" />
       </div>
 
       <div className="mt-10">
-        <h2 className="text-lg font-semibold tracking-tight text-primary">What carriers already see</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-primary">The 25 standard questions</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          The standard questions below are answered automatically from your submission package — no action needed.
-          Items marked &ldquo;Refer to Deal Maker&rdquo; are where carriers are most likely to ask follow-ups.
+          The copilot drafted an answer to each question from your submission package. Carriers see these as the AI
+          briefing; an answer you confirm or edit is shown to them as verified by you. Open a category to read, edit
+          and confirm.
         </p>
         <div className="mt-4">
-          <UnderwritingBriefing items={briefing} />
+          <UwPrepPanel
+            dealId={deal.id}
+            answers={answers}
+            summary={summarizeUwPrep(answers)}
+            categories={UNDERWRITING_CATEGORIES}
+          />
         </div>
       </div>
     </div>

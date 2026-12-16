@@ -1,10 +1,31 @@
 import { FileSearch, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { UNDERWRITING_CATEGORIES, type UnderwritingBriefingItem } from "@/lib/underwriting";
+import { UNDERWRITING_CATEGORIES } from "@/lib/underwriting";
+import type { CarrierUwAnswer, CarrierUwStatus } from "@/lib/copilot/uw-prep";
 
-export function UnderwritingBriefing({ items }: { items: UnderwritingBriefingItem[] }) {
-  const referCount = items.filter((item) => item.status === "Refer to Deal Maker").length;
+const STATUS_LABEL: Record<CarrierUwStatus, string> = {
+  VERIFIED: "Verified by deal maker",
+  ANSWERED: "Answered by deal maker",
+  AI_BRIEFING: "AI briefing",
+  REFER: "Refer to deal maker",
+};
+
+const STATUS_VARIANT: Record<CarrierUwStatus, "success" | "accent" | "warning"> = {
+  VERIFIED: "success",
+  ANSWERED: "success",
+  AI_BRIEFING: "accent",
+  REFER: "warning",
+};
+
+/**
+ * The carrier's view of the 25 standard questions. Every answer is shown.
+ * The badge says who stands behind it: the platform's briefing from the
+ * submission package, or the deal maker who confirmed or wrote it.
+ */
+export function UnderwritingBriefing({ items }: { items: CarrierUwAnswer[] }) {
+  const referCount = items.filter((item) => item.status === "REFER").length;
+  const confirmedCount = items.filter((item) => item.status === "VERIFIED" || item.status === "ANSWERED").length;
 
   return (
     <div className="space-y-6">
@@ -16,8 +37,13 @@ export function UnderwritingBriefing({ items }: { items: UnderwritingBriefingIte
           </div>
           <span className="text-muted-foreground">
             <span className="font-medium text-primary">{items.length - referCount}</span> of {items.length} standard
-            questions answered directly from the submission package
+            questions answered from the submission package
           </span>
+          {confirmedCount > 0 && (
+            <span className="text-muted-foreground">
+              <span className="font-medium text-success">{confirmedCount}</span> confirmed by the deal maker
+            </span>
+          )}
           {referCount > 0 && (
             <span className="text-muted-foreground">
               <span className="font-medium text-warning">{referCount}</span> referred to the deal maker
@@ -46,7 +72,7 @@ export function UnderwritingBriefing({ items }: { items: UnderwritingBriefingIte
                       <span className="mr-2 font-mono text-xs text-muted-foreground">Q{item.number}</span>
                       {item.question}
                     </p>
-                    <Badge variant={item.status === "Verified" ? "success" : "warning"}>{item.status}</Badge>
+                    <Badge variant={STATUS_VARIANT[item.status]}>{STATUS_LABEL[item.status]}</Badge>
                   </div>
                   <p className="mt-1 text-xs italic text-muted-foreground">{item.purpose}</p>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.answer}</p>
