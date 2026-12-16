@@ -4,7 +4,7 @@ import { buildEvent, withCopilot } from "@/lib/copilot/events";
 import { confirmUwAnswers, prepareUwAnswers } from "@/lib/copilot/uw-prep";
 import { getDealStore } from "@/lib/mock-store";
 
-/** Hard gate 2 of 3: a draft becomes visible to carriers only through this confirmation. */
+/** Confirms a draft, optionally edited. Carriers then see it as verified by the deal maker. */
 export async function POST(request: Request, { params }: { params: { dealId: string; questionNumber: string } }) {
   const context = await copilotContext(params.dealId);
   if (!context.ok) return context.response;

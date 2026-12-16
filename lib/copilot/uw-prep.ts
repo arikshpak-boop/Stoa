@@ -8,8 +8,8 @@ import { copilotStateOf, type Citation, type CopilotInstructions, type UwConfirm
  * Underwriting call prep. The 25 standard answers the briefing engine
  * produces are drafts until a person confirms them:
  *
- *   AI_DRAFT   drafted by the engine, hidden from carriers
- *   VERIFIED   confirmed or edited by the deal maker, visible to carriers
+ *   AI_DRAFT   drafted by the engine; carriers see it labelled "AI briefing"
+ *   VERIFIED   confirmed or edited by the deal maker; carriers see it as verified
  *   REFER      no supportable answer; an open question is raised
  *   ANSWERED   the deal maker answered that open question
  *
@@ -185,28 +185,31 @@ export function confirmUwAnswers(
   return { ok: true, deal: { ...deal, copilot: { ...state, uwConfirmations: confirmations } }, confirmed };
 }
 
-/** A carrier never sees the text of a draft nobody has confirmed. */
+/**
+ * What a carrier sees. Every answer is shown; the status tells the carrier
+ * whether a person stands behind it. An AI briefing answer is the engine's
+ * draft from the submission package, not yet confirmed by the deal maker.
+ */
+export type CarrierUwStatus = "VERIFIED" | "ANSWERED" | "AI_BRIEFING" | "REFER";
+
 export interface CarrierUwAnswer {
   number: number;
   category: UnderwritingCategory;
   question: string;
   purpose: string;
-  answer: string | null;
-  source: string | null;
-  status: "VERIFIED" | "ANSWERED" | "AWAITING_DEAL_MAKER";
+  answer: string;
+  source: string;
+  status: CarrierUwStatus;
 }
 
 export function carrierViewOfUwAnswers(answers: PreparedUwAnswer[]): CarrierUwAnswer[] {
-  return answers.map((item) => {
-    const visible = item.status === "VERIFIED" || item.status === "ANSWERED";
-    return {
-      number: item.number,
-      category: item.category,
-      question: item.question,
-      purpose: item.purpose,
-      answer: visible ? item.answer : null,
-      source: visible ? item.source : null,
-      status: visible ? (item.status as "VERIFIED" | "ANSWERED") : "AWAITING_DEAL_MAKER",
-    };
-  });
+  return answers.map((item) => ({
+    number: item.number,
+    category: item.category,
+    question: item.question,
+    purpose: item.purpose,
+    answer: item.answer,
+    source: item.source,
+    status: item.status === "AI_DRAFT" ? "AI_BRIEFING" : item.status,
+  }));
 }

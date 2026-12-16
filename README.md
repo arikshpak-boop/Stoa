@@ -61,13 +61,12 @@ Four AI-assisted activities for the deal maker, built on one shared service (`li
 - **Ask the data room**: the command bar (Ctrl/Cmd+K on any deal screen) answers with cited
   statements or returns `NO_SOURCE` with no generated text.
 - **Underwriting call prep**: the 25 standard answers are `AI_DRAFT` until the deal maker
-  confirms them; carriers only see `VERIFIED` and `ANSWERED` items. Referred questions are
+  confirms them; carriers see drafts labelled "AI briefing" and confirmed ones as verified. Referred questions are
   raised as open questions automatically.
 - **Bid comparison**: a normalized matrix, a weighted ranking, a client memo draft, and a
   review screen in front of Accept and Decline.
 
-Three hard gates need an explicit human action: release to carriers, confirming an answer for
-carriers, and accepting a bid. Every copilot action writes an append-only `CopilotEvent`
+Two hard gates need an explicit human action: release to carriers and accepting a bid. Every copilot action writes an append-only `CopilotEvent`
 (`GET /api/v1/deals/:dealId/copilot/events`).
 
 Routes (all under `/api/v1/deals/:dealId`, deal-maker roles only):

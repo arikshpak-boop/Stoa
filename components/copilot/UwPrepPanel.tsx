@@ -10,7 +10,8 @@ import type { PreparedUwAnswer, UwAnswerStatus, UwPrepSummary } from "@/lib/copi
 
 /**
  * Underwriting call prep for the deal maker. Drafts are ready when the page
- * opens; nothing here reaches a carrier until the deal maker confirms it.
+ * opens. Carriers see drafts as the AI briefing; confirming or editing one
+ * marks it as verified by the deal maker.
  */
 
 const STATUS_LABEL: Record<UwAnswerStatus, string> = {
@@ -76,7 +77,7 @@ export function UwPrepPanel({ dealId, answers, summary, categories }: UwPrepPane
             Call prep
           </span>
           <span className="text-muted-foreground">
-            <span className="font-semibold text-primary">{summary.verified + summary.answered}</span> of {summary.total} visible to carriers
+            <span className="font-semibold text-primary">{summary.verified + summary.answered}</span> of {summary.total} verified by you
           </span>
           <span className="text-muted-foreground">
             <span className="font-semibold text-accent">{summary.drafts}</span> drafts to confirm

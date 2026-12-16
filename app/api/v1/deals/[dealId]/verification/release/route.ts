@@ -6,7 +6,7 @@ import { submissionBlockers } from "@/lib/copilot/verification";
 import { getDealStore } from "@/lib/mock-store";
 
 /**
- * Hard gate 1 of 3: release a draft submission to carriers. Refused while
+ * Hard gate 1 of 2: release a draft submission to carriers. Refused while
  * any field is unresolved; the refusal itself is recorded.
  */
 export async function POST(_request: Request, { params }: { params: { dealId: string } }) {

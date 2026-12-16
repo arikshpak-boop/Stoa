@@ -172,9 +172,11 @@ describe("underwriting call prep (WI-804)", () => {
     expect(summarizeUwPrep(answers).drafts).toBeGreaterThan(0);
   });
 
-  it("hides unconfirmed drafts from carriers", () => {
+  it("shows carriers every answer, labelled by who stands behind it", () => {
     const view = carrierViewOfUwAnswers(prepareUwAnswers(deal()));
-    expect(view.every((a) => a.status === "AWAITING_DEAL_MAKER" && a.answer === null)).toBe(true);
+    expect(view).toHaveLength(25);
+    expect(view.every((a) => a.answer.length > 0)).toBe(true);
+    expect(view.every((a) => a.status === "AI_BRIEFING" || a.status === "REFER")).toBe(true);
   });
 
   it("raises one open question per referred question, once", () => {
@@ -203,6 +205,7 @@ describe("underwriting call prep (WI-804)", () => {
 
     const carrier = carrierViewOfUwAnswers(prepareUwAnswers(result.deal)).find((a) => a.number === draft.number)!;
     expect(carrier.answer).toBe("Edited answer.");
+    expect(carrier.status).toBe("VERIFIED");
   });
 
   it("refuses to confirm a referred question and skips them in a category confirm", () => {

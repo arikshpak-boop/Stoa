@@ -53,8 +53,9 @@ export default async function BrokerUnderwritingCallPage({ params }: { params: {
       <div className="mt-10">
         <h2 className="text-lg font-semibold tracking-tight text-primary">The 25 standard questions</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          The copilot drafted an answer to each question from your submission package. Carriers see an answer only
-          after you confirm it. Open a category to read, edit and confirm.
+          The copilot drafted an answer to each question from your submission package. Carriers see these as the AI
+          briefing; an answer you confirm or edit is shown to them as verified by you. Open a category to read, edit
+          and confirm.
         </p>
         <div className="mt-4">
           <UwPrepPanel

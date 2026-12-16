@@ -48,9 +48,9 @@ export default async function CarrierUnderwritingCallPage({ params }: { params: 
             <Badge variant="primary">{deal.target.companyName}</Badge>
           </div>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            The 25 standard underwriting questions. You see an answer once the deal maker has confirmed it against the
-            locked submission package. Anything still open can be raised as an open question, and the reply is appended
-            to the risk report before you price the risk.
+            The 25 standard underwriting questions, pre-answered from the locked submission package. Answers the deal
+            maker has confirmed are marked as verified. Anything the data room can't support goes to the deal maker as
+            an open question, and the reply is appended to the risk report before you price the risk.
           </p>
         </div>
         <BidDialog

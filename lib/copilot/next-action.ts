@@ -75,7 +75,7 @@ export function nextBestAction(deal: Deal): NextAction {
     return {
       kind: "CONFIRM_DRAFTS",
       title: `${plural(summary.drafts, "draft answer")} waiting for your confirmation`,
-      detail: "Carriers only see answers you have confirmed.",
+      detail: "Carriers see them as the AI briefing until you confirm or edit them.",
       href: `${base}/underwriting-call`,
       cta: "Review drafts",
     };

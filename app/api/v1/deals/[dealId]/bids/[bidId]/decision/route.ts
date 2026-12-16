@@ -15,7 +15,7 @@ interface DecisionBody {
 }
 
 /**
- * Hard gate 3 of 3: accept or decline a bid. Acceptance needs an explicit
+ * Hard gate 2 of 2: accept or decline a bid. Acceptance needs an explicit
  * confirmation against the snapshot the user reviewed, and the audit event
  * stores the terms, the weights and the ranking that was on screen.
  */
