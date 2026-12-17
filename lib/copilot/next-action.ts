@@ -1,6 +1,5 @@
 import type { Deal } from "../types";
 import { COPILOT_ASKER_PREFIX, prepareUwAnswers, summarizeUwPrep } from "./uw-prep";
-import { submissionBlockers } from "./verification";
 
 /**
  * The single most useful thing to do on a deal right now. One card, not a
@@ -8,7 +7,7 @@ import { submissionBlockers } from "./verification";
  */
 
 export interface NextAction {
-  kind: "VERIFY_FIELDS" | "RELEASE" | "ANSWER_CARRIER" | "ANSWER_REFERRED" | "CONFIRM_DRAFTS" | "REVIEW_BIDS" | "CHASE_BIDS" | "NONE";
+  kind: "RELEASE" | "ANSWER_CARRIER" | "ANSWER_REFERRED" | "CONFIRM_DRAFTS" | "REVIEW_BIDS" | "CHASE_BIDS" | "NONE";
   title: string;
   detail: string;
   href: string | null;
@@ -24,27 +23,13 @@ export function nextBestAction(deal: Deal): NextAction {
     return { kind: "NONE", title: "Nothing needs you on this deal", detail: "The deal is closed.", href: null, cta: null };
   }
 
-  const blockers = submissionBlockers(deal);
-  if (blockers.length > 0) {
-    return {
-      kind: "VERIFY_FIELDS",
-      title: `${plural(blockers.length, "field")} need your review`,
-      detail:
-        deal.status === "Draft"
-          ? `Carriers cannot see this deal until ${blockers.map((b) => b.label).join(", ")} ${blockers.length === 1 ? "is" : "are"} confirmed or corrected.`
-          : `${blockers.map((b) => b.label).join(", ")}: confirm or correct against the source.`,
-      href: `${base}#verification`,
-      cta: "Review fields",
-    };
-  }
-
   if (deal.status === "Draft") {
     return {
       kind: "RELEASE",
       title: "Ready to release to carriers",
-      detail: "Every field is resolved. Release the submission to the carriers on your distribution list.",
+      detail: "This deal is a draft. Release the submission to the carriers on your distribution list.",
       href: `${base}#verification`,
-      cta: "Release to carriers",
+      cta: "Open briefing",
     };
   }
 

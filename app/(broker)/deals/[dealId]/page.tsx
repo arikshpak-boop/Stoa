@@ -15,20 +15,11 @@ import { DealDocumentsPanel } from "@/components/broker/DealDocumentsPanel";
 import { RiskCategoryHeatmap } from "@/components/risk/RiskCategoryHeatmap";
 import { DealHealthSummary } from "@/components/risk/DealHealthSummary";
 import { NextActionCard } from "@/components/copilot/NextActionCard";
-import { VerificationPanel } from "@/components/copilot/VerificationPanel";
+import { DealBriefingCard } from "@/components/copilot/DealBriefingCard";
 import { nextBestAction } from "@/lib/copilot/next-action";
-import { buildDealBriefing, verificationQueue } from "@/lib/copilot/verification";
+import { buildDealBriefing } from "@/lib/copilot/verification";
 import { DEAL_STATUS_DISPLAY } from "@/lib/deal-status-display";
 
-const SECTORS = [
-  "SaaS / Technology",
-  "Manufacturing",
-  "Healthcare",
-  "Financial Services",
-  "Consumer & Retail",
-  "Energy & Natural Resources",
-  "Business Services",
-] as const;
 
 export default async function DealDetailPage({ params }: { params: { dealId: string } }) {
   const deal = await getDealStore().get(params.dealId);
@@ -206,26 +197,14 @@ export default async function DealDetailPage({ params }: { params: { dealId: str
       <div id="verification" className="mt-8 scroll-mt-6">
         <h2 className="text-lg font-semibold tracking-tight text-primary">Verification Workspace</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          The copilot has read the data room. Review what it flagged, confirm the rest in one click, and correct
-          anything by hand.
+          Confirm each extracted field against its source attribution before the submission is routed to carriers.
         </p>
         <div className="mt-4">
-          <VerificationPanel
-            dealId={deal.id}
-            status={deal.status}
-            briefing={buildDealBriefing(deal)}
-            queue={verificationQueue(deal)}
-            sectors={SECTORS}
-          />
+          <DealBriefingCard dealId={deal.id} briefing={buildDealBriefing(deal)} isDraft={deal.status === "Draft"} />
         </div>
-        <details className="mt-6">
-          <summary className="cursor-pointer text-sm font-semibold text-accent">
-            Open the source viewer to check a field against its document
-          </summary>
-          <div className="mt-4">
-            <VerificationSplitView deal={deal} />
-          </div>
-        </details>
+        <div className="mt-4">
+          <VerificationSplitView deal={deal} />
+        </div>
       </div>
     </div>
   );

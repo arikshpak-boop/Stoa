@@ -11,7 +11,7 @@ import {
   prepareUwAnswers,
   summarizeUwPrep,
 } from "./uw-prep";
-import { applyFieldDecision, buildDealBriefing, confidenceBand, submissionBlockers, verificationQueue } from "./verification";
+import { buildDealBriefing } from "./verification";
 
 const BASE_SPEC: SeedSpec = {
   organizationName: "Meridian Capital Partners",
@@ -35,87 +35,15 @@ const BASE_SPEC: SeedSpec = {
   ],
 };
 
-const LOW_CONFIDENCE = {
-  companyName: 0.99,
-  jurisdiction: 0.95,
-  sector: 0.9,
-  enterpriseValue: 0.62,
-  targetDebt: 0.55,
-  targetCash: 0.45,
-  governingLaw: 0.97,
-  disputeResolutionVenue: 0.8,
-  signingDate: 0.98,
-  scheduledClosingDate: 0.7,
-};
-
 const deal = () => buildDeal(BASE_SPEC);
-const lowConfidenceDeal = () => buildDeal({ ...BASE_SPEC, status: "Draft", bids: [], fieldConfidence: LOW_CONFIDENCE });
 
-describe("field verification (WI-802)", () => {
-  it("maps confidence to the spec's bands and fails any field without a citable source", () => {
-    expect(confidenceBand(0.95, true)).toBe("AUTO_ACCEPT");
-    expect(confidenceBand(0.8, true)).toBe("SOFT_ACCEPT");
-    expect(confidenceBand(0.6, true)).toBe("REVIEW_REQUIRED");
-    expect(confidenceBand(0.4, true)).toBe("EXTRACTION_FAILED");
-    expect(confidenceBand(0.99, false)).toBe("EXTRACTION_FAILED");
-  });
-
-  it("orders the queue worst first and blocks release on unresolved low-confidence fields", () => {
-    const queue = verificationQueue(lowConfidenceDeal());
-    expect(queue[0]!.band).toBe("EXTRACTION_FAILED");
-    expect(queue[0]!.fieldKey).toBe("targetCash");
-    expect(queue.every((item) => item.citation !== null)).toBe(true);
-
-    const blockers = submissionBlockers(lowConfidenceDeal()).map((item) => item.fieldKey).sort();
-    expect(blockers).toEqual(["enterpriseValue", "scheduledClosingDate", "targetCash", "targetDebt"]);
-  });
-
-  it("treats a field sourced from an unrecognized document as failed, whatever its confidence", () => {
-    const spec: SeedSpec = { ...BASE_SPEC, documents: [{ fileName: "Hotel_Invoice_March.pdf", fileType: "pdf", sizeBytes: 1000 }] };
-    const queue = verificationQueue(buildDeal(spec));
-    expect(queue.every((item) => item.band === "EXTRACTION_FAILED" && item.citation === null)).toBe(true);
-  });
-
-  it("unblocks a field when a person confirms it", () => {
-    const result = applyFieldDecision(lowConfidenceDeal(), "targetDebt", { action: "CONFIRM", decidedBy: "a@b.com" });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(submissionBlockers(result.deal).map((item) => item.fieldKey)).not.toContain("targetDebt");
-  });
-
-  it("keeps the original value, requires a reason, and cuts a new snapshot version on edit", () => {
-    const original = lowConfidenceDeal();
-    expect(applyFieldDecision(original, "enterpriseValue", { action: "EDIT", value: 200_000_000, decidedBy: "a@b.com" }).ok).toBe(false);
-
-    const result = applyFieldDecision(original, "enterpriseValue", {
-      action: "EDIT",
-      value: "$200,000,000",
-      reason: "Completion accounts figure",
-      decidedBy: "a@b.com",
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.decision.resolution).toBe("HUMAN_OVERRIDE");
-    expect(result.decision.originalValue).toBe(185_000_000);
-    expect(result.deal.financials.enterpriseValue).toBe(200_000_000);
-    expect(result.deal.version).toBe(original.version + 1);
-    expect(result.deal.snapshotHash).not.toBe(original.snapshotHash);
-  });
-
-  it("keeps a rejected field blocking until a value is entered", () => {
-    const rejected = applyFieldDecision(deal(), "companyName", { action: "REJECT", decidedBy: "a@b.com" });
-    expect(rejected.ok).toBe(true);
-    if (!rejected.ok) return;
-    expect(submissionBlockers(rejected.deal).map((item) => item.fieldKey)).toEqual(["companyName"]);
-    expect(applyFieldDecision(rejected.deal, "companyName", { action: "CONFIRM", decidedBy: "a@b.com" }).ok).toBe(false);
-  });
-
-  it("briefs the deal and lists only the fields that need a person", () => {
-    const briefing = buildDealBriefing(lowConfidenceDeal());
+describe("deal briefing (WI-802)", () => {
+  it("summarizes the deal and counts the documents it read", () => {
+    const briefing = buildDealBriefing(deal());
     expect(briefing.documentsRead).toBe(3);
-    expect(briefing.blockingCount).toBe(4);
+    expect(briefing.documentsExcluded).toBe(0);
     expect(briefing.lines.length).toBeGreaterThanOrEqual(5);
-    expect(buildDealBriefing(deal()).blockingCount).toBe(0);
+    expect(briefing.lines.join(" ")).toContain("Nimbus Cloud Systems, Inc.");
   });
 });
 
@@ -315,16 +243,8 @@ describe("bid comparison (WI-805, WI-808)", () => {
 });
 
 describe("next best action (WI-809)", () => {
-  it("puts unresolved fields first on a draft deal, then release", () => {
-    const draft = lowConfidenceDeal();
-    expect(nextBestAction(draft).kind).toBe("VERIFY_FIELDS");
-
-    let resolved = draft;
-    for (const blocker of submissionBlockers(draft)) {
-      const result = applyFieldDecision(resolved, blocker.fieldKey, { action: "CONFIRM", decidedBy: "a@b.com" });
-      if (result.ok) resolved = result.deal;
-    }
-    expect(nextBestAction(resolved).kind).toBe("RELEASE");
+  it("offers release on a draft deal", () => {
+    expect(nextBestAction(buildDeal({ ...BASE_SPEC, status: "Draft", bids: [] })).kind).toBe("RELEASE");
   });
 
   it("prioritizes a carrier's question over the deal maker's own prep", () => {

@@ -51,13 +51,10 @@ Then open http://localhost:3000.
 
 ## AI Copilot (EPIC-08)
 
-Four AI-assisted activities for the deal maker, built on one shared service (`lib/copilot/`):
+AI-assisted activities for the deal maker, built on one shared service (`lib/copilot/`):
 
-- **Deal briefing and guided verification**: the Verification Workspace opens on what was
-  read and asks only for the exceptions. Fields are banded by confidence (>= 0.90 auto,
-  0.72-0.89 check, 0.50-0.71 review required, below 0.50 or no citable source = failed).
-  A new submission with unresolved fields is created as `Draft` and is invisible to carriers
-  until it is released.
+- **Deal briefing**: the Verification Workspace opens with a short read-only summary of the
+  deal as the copilot understood it.
 - **Ask the data room**: the command bar (Ctrl/Cmd+K on any deal screen) answers with cited
   statements or returns `NO_SOURCE` with no generated text.
 - **Underwriting call prep**: the 25 standard answers are `AI_DRAFT` until the deal maker
@@ -66,13 +63,12 @@ Four AI-assisted activities for the deal maker, built on one shared service (`li
 - **Bid comparison**: a normalized matrix, a weighted ranking, a client memo draft, and a
   review screen in front of Accept and Decline.
 
-Two hard gates need an explicit human action: release to carriers and accepting a bid. Every copilot action writes an append-only `CopilotEvent`
+Accepting a bid needs an explicit human confirmation on a review screen. Every copilot action writes an append-only `CopilotEvent`
 (`GET /api/v1/deals/:dealId/copilot/events`).
 
 Routes (all under `/api/v1/deals/:dealId`, deal-maker roles only):
 `copilot/briefing`, `copilot/ask`, `copilot/instructions`, `copilot/next-action`,
-`copilot/events`, `copilot/seller-requests`, `verification/queue`, `verification/release`,
-`fields/:fieldKey/decision`, `uw-call/prep`, `uw-call/questions/:n/confirm`,
+`copilot/events`, `copilot/seller-requests`, `verification/release`, `uw-call/prep`, `uw-call/questions/:n/confirm`,
 `uw-call/categories/:category/confirm`, `bids/comparison`, `bids/comparison/memo`,
 `bids/:bidId/decision`.
 
