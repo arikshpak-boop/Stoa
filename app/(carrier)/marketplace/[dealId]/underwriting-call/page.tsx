@@ -5,7 +5,7 @@ import { getDealStore } from "@/lib/mock-store";
 import { getServerSession } from "@/lib/get-session";
 import { canCarrierSeeDeal } from "@/lib/carriers";
 import { formatCurrency } from "@/lib/premium";
-import { carrierViewOfUwAnswers, prepareUwAnswers } from "@/lib/copilot/uw-prep";
+import { generateUnderwritingBriefing } from "@/lib/underwriting";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BidDialog } from "@/components/marketplace/BidDialog";
@@ -28,7 +28,7 @@ export default async function CarrierUnderwritingCallPage({ params }: { params: 
     notFound();
   }
 
-  const briefing = carrierViewOfUwAnswers(prepareUwAnswers(deal));
+  const briefing = generateUnderwritingBriefing(deal);
   const questions = deal.underwritingQuestions ?? [];
 
   return (
@@ -48,9 +48,9 @@ export default async function CarrierUnderwritingCallPage({ params }: { params: 
             <Badge variant="primary">{deal.target.companyName}</Badge>
           </div>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            The 25 standard underwriting questions, pre-answered from the locked submission package. Answers the deal
-            maker has confirmed are marked as verified. Anything the data room can't support goes to the deal maker as
-            an open question, and the reply is appended to the risk report before you price the risk.
+            The 25 standard underwriting questions, pre-answered from the locked submission package. Anything the data
+            room can't support goes to the deal maker as an open question — their verified reply is appended to the risk
+            report before you price the risk.
           </p>
         </div>
         <BidDialog

@@ -1,16 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildDeal, type SeedSpec } from "../mock-store";
+import { buildDeal, withoutAutoRaisedQuestions, type SeedSpec } from "../mock-store";
 import { formatCurrency } from "../premium";
 import { askDataRoom, buildPassages } from "./ask";
-import { buildClientMemo, compareBids, matrixCellValues, normalizeWeights } from "./bid-comparison";
+import { compareBids, matrixCellValues, normalizeWeights } from "./bid-comparison";
 import { nextBestAction } from "./next-action";
-import {
-  carrierViewOfUwAnswers,
-  confirmUwAnswers,
-  ensureReferredOpenQuestions,
-  prepareUwAnswers,
-  summarizeUwPrep,
-} from "./uw-prep";
 import { buildDealBriefing } from "./verification";
 
 const BASE_SPEC: SeedSpec = {
@@ -78,13 +71,8 @@ describe("ask the data room (WI-803)", () => {
     expect(result.statements.some((s) => s.text.includes("Material Contracts"))).toBe(false);
   });
 
-  it("shortens and expands on refine, and honours a word limit", () => {
-    const question = "Which disclosures are missing?";
-    const normal = askDataRoom(deal(), question);
-    expect(askDataRoom(deal(), question, { refine: "SHORTEN" }).statements).toHaveLength(1);
-    expect(askDataRoom(deal(), question, { refine: "DETAIL" }).statements.length).toBeGreaterThanOrEqual(normal.statements.length);
-
-    const limited = askDataRoom(deal(), question, {
+  it("honours a word limit set in the steering instructions", () => {
+    const limited = askDataRoom(deal(), "Which disclosures are missing?", {
       instructions: { text: "", maxWords: 10, version: 2, updatedAt: null, updatedBy: null },
     });
     expect(limited.statements).toHaveLength(1);
@@ -92,79 +80,7 @@ describe("ask the data room (WI-803)", () => {
   });
 });
 
-describe("underwriting call prep (WI-804)", () => {
-  it("never marks an engine answer VERIFIED on its own", () => {
-    const answers = prepareUwAnswers(deal());
-    expect(answers).toHaveLength(25);
-    expect(answers.some((a) => a.status === "VERIFIED")).toBe(false);
-    expect(summarizeUwPrep(answers).drafts).toBeGreaterThan(0);
-  });
-
-  it("shows carriers every answer, labelled by who stands behind it", () => {
-    const view = carrierViewOfUwAnswers(prepareUwAnswers(deal()));
-    expect(view).toHaveLength(25);
-    expect(view.every((a) => a.answer.length > 0)).toBe(true);
-    expect(view.every((a) => a.status === "AI_BRIEFING" || a.status === "REFER")).toBe(true);
-  });
-
-  it("raises one open question per referred question, once", () => {
-    const original = deal();
-    const referred = prepareUwAnswers(original).filter((a) => a.status === "REFER").length;
-    expect(referred).toBeGreaterThan(0);
-
-    const first = ensureReferredOpenQuestions(original);
-    expect(first?.created).toHaveLength(referred);
-    expect(first!.created.every((q) => q.briefingQuestionNumber !== undefined && q.answer === null)).toBe(true);
-    expect(ensureReferredOpenQuestions(first!.deal)).toBeUndefined();
-  });
-
-  it("makes a confirmed draft visible to carriers and records who confirmed it", () => {
-    const original = deal();
-    const draft = prepareUwAnswers(original).find((a) => a.status === "AI_DRAFT")!;
-    const result = confirmUwAnswers(original, [draft.number], "a@b.com", "Edited answer.");
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-
-    const confirmed = prepareUwAnswers(result.deal).find((a) => a.number === draft.number)!;
-    expect(confirmed.status).toBe("VERIFIED");
-    expect(confirmed.answer).toBe("Edited answer.");
-    expect(confirmed.edited).toBe(true);
-    expect(confirmed.confirmedBy).toBe("a@b.com");
-
-    const carrier = carrierViewOfUwAnswers(prepareUwAnswers(result.deal)).find((a) => a.number === draft.number)!;
-    expect(carrier.answer).toBe("Edited answer.");
-    expect(carrier.status).toBe("VERIFIED");
-  });
-
-  it("refuses to confirm a referred question and skips them in a category confirm", () => {
-    const original = deal();
-    const answers = prepareUwAnswers(original);
-    const referred = answers.find((a) => a.status === "REFER")!;
-    expect(confirmUwAnswers(original, [referred.number], "a@b.com").ok).toBe(false);
-
-    const category = answers.filter((a) => a.category === referred.category).map((a) => a.number);
-    const result = confirmUwAnswers(original, category, "a@b.com");
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.confirmed).not.toContain(referred.number);
-  });
-
-  it("shows the deal maker's answer once the linked open question is answered", () => {
-    const withQuestions = ensureReferredOpenQuestions(deal())!.deal;
-    const target = withQuestions.underwritingQuestions!.find((q) => q.briefingQuestionNumber !== undefined)!;
-    const answered = {
-      ...withQuestions,
-      underwritingQuestions: withQuestions.underwritingQuestions!.map((q) =>
-        q.id === target.id ? { ...q, answer: "Confirmed with the CFO.", answeredAt: new Date().toISOString() } : q,
-      ),
-    };
-    const item = prepareUwAnswers(answered).find((a) => a.number === target.briefingQuestionNumber)!;
-    expect(item.status).toBe("ANSWERED");
-    expect(item.answer).toBe("Confirmed with the CFO.");
-  });
-});
-
-describe("bid comparison (WI-805, WI-808)", () => {
+describe("bid comparison (WI-805)", () => {
   it("computes total transaction value as gross premium plus fees", () => {
     const comparison = compareBids(deal());
     for (const column of comparison.columns) {
@@ -230,16 +146,6 @@ describe("bid comparison (WI-805, WI-808)", () => {
     expect(column.exclusions.added).toHaveLength(1);
     expect(column.exclusionCount).toBe(2);
   });
-
-  it("drafts a client memo that names the recommended carrier and its terms", () => {
-    const original = deal();
-    const comparison = compareBids(original);
-    const top = comparison.columns.find((c) => c.bidId === comparison.recommendedBidId)!;
-    const memo = buildClientMemo(original, comparison, { preparedBy: "a@b.com", organizationName: "Meridian", date: "2026-12-16" });
-    expect(memo).toContain(`We recommend proceeding with ${top.carrierName}`);
-    expect(memo).toContain(formatCurrency(top.totalTransactionValue, "USD"));
-    expect(memo).toContain("decision support");
-  });
 });
 
 describe("next best action (WI-809)", () => {
@@ -247,16 +153,37 @@ describe("next best action (WI-809)", () => {
     expect(nextBestAction(buildDeal({ ...BASE_SPEC, status: "Draft", bids: [] })).kind).toBe("RELEASE");
   });
 
-  it("prioritizes a carrier's question over the deal maker's own prep", () => {
+  it("puts a carrier's open question ahead of comparing bids", () => {
     const withCarrierQuestion = buildDeal({
       ...BASE_SPEC,
       underwritingQuestions: [{ question: "Any pending litigation?", askedBy: "Euclid Transactional", answer: null }],
     });
     expect(nextBestAction(withCarrierQuestion).kind).toBe("ANSWER_CARRIER");
-    expect(nextBestAction(deal()).kind).toBe("ANSWER_REFERRED");
+    expect(nextBestAction(deal()).kind).toBe("REVIEW_BIDS");
   });
 
   it("has nothing to do on a closed deal", () => {
     expect(nextBestAction(buildDeal({ ...BASE_SPEC, status: "Closed" })).kind).toBe("NONE");
+  });
+});
+
+describe("legacy auto-raised questions", () => {
+  it("drops unanswered auto-raised questions on read and keeps answered and carrier ones", () => {
+    const base = buildDeal({
+      ...BASE_SPEC,
+      underwritingQuestions: [{ question: "Any pending litigation?", askedBy: "Euclid Transactional", answer: null }],
+    });
+    const carrierQuestion = base.underwritingQuestions![0]!;
+    const legacy = {
+      ...base,
+      underwritingQuestions: [
+        carrierQuestion,
+        { ...carrierQuestion, id: "auto-open", briefingQuestionNumber: 7 },
+        { ...carrierQuestion, id: "auto-answered", briefingQuestionNumber: 9, answer: "Confirmed.", answeredAt: "2026-12-16T10:00:00Z" },
+      ],
+    };
+    const ids = withoutAutoRaisedQuestions(legacy).underwritingQuestions!.map((q) => q.id);
+    expect(ids).toEqual([carrierQuestion.id, "auto-answered"]);
+    expect(withoutAutoRaisedQuestions(base)).toBe(base);
   });
 });

@@ -421,6 +421,21 @@ function applyBidAcceptance(deal: Deal, bidId: string): Deal {
  * function instances, which is exactly why the Redis-backed store below
  * exists for production.
  */
+/**
+ * An earlier build raised an open question for every standard underwriting
+ * question the data room could not answer. That behaviour was removed; this
+ * drops any such question still unanswered in a stored deal, on read. One
+ * the deal maker answered is kept: it is real content.
+ */
+export function withoutAutoRaisedQuestions(deal: Deal): Deal {
+  const questions = deal.underwritingQuestions;
+  if (!questions || !questions.some((q) => q.briefingQuestionNumber !== undefined && q.answer === null)) return deal;
+  return {
+    ...deal,
+    underwritingQuestions: questions.filter((q) => q.briefingQuestionNumber === undefined || q.answer !== null),
+  };
+}
+
 class InMemoryDealStore implements DealStore {
   private deals: Map<string, Deal> = new Map();
 
@@ -432,13 +447,14 @@ class InMemoryDealStore implements DealStore {
   }
 
   async list(): Promise<Deal[]> {
-    return Array.from(this.deals.values()).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    );
+    return Array.from(this.deals.values())
+      .map(withoutAutoRaisedQuestions)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
   async get(dealId: string): Promise<Deal | undefined> {
-    return this.deals.get(dealId);
+    const deal = this.deals.get(dealId);
+    return deal ? withoutAutoRaisedQuestions(deal) : undefined;
   }
 
   async create(spec: SeedSpec): Promise<Deal> {
@@ -585,13 +601,14 @@ class RedisDealStore implements DealStore {
     const deals = await Promise.all(ids.map((id) => redis!.get<Deal>(dealKey(id))));
     return deals
       .filter((deal): deal is Deal => deal !== null)
+      .map(withoutAutoRaisedQuestions)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
   async get(dealId: string): Promise<Deal | undefined> {
     await this.ensureSeeded();
     const deal = await redis!.get<Deal>(dealKey(dealId));
-    return deal ?? undefined;
+    return deal ? withoutAutoRaisedQuestions(deal) : undefined;
   }
 
   async create(spec: SeedSpec): Promise<Deal> {

@@ -35,12 +35,8 @@ export interface Citation {
 
 export type CopilotEventType =
   | "ASK"
-  | "REFINE"
   | "VERIFICATION_SUBMIT"
-  | "UW_PREP"
-  | "UW_CONFIRM"
   | "BID_COMPARE"
-  | "BID_MEMO"
   | "BID_DECISION"
   | "INSTRUCTIONS"
   | "SELLER_REQUEST";
@@ -71,16 +67,6 @@ export interface CopilotInstructions {
   updatedBy: string | null;
 }
 
-export interface UwConfirmation {
-  questionNumber: number;
-  answer: string;
-  edited: boolean;
-  /** Source the draft cited when it was confirmed; a changed source reopens the draft. */
-  sourceAtConfirmation: string;
-  confirmedBy: string;
-  confirmedAt: string;
-}
-
 export interface SellerRequest {
   id: string;
   documentType: string;
@@ -90,7 +76,6 @@ export interface SellerRequest {
 }
 
 export interface DealCopilotState {
-  uwConfirmations: Record<string, UwConfirmation>;
   instructions: CopilotInstructions;
   sellerRequests: SellerRequest[];
   events: CopilotEvent[];
@@ -106,7 +91,6 @@ export const EMPTY_INSTRUCTIONS: CopilotInstructions = {
 
 export function emptyCopilotState(): DealCopilotState {
   return {
-    uwConfirmations: {},
     instructions: { ...EMPTY_INSTRUCTIONS },
     sellerRequests: [],
     events: [],
@@ -118,7 +102,6 @@ export function copilotStateOf(deal: Deal): DealCopilotState {
   const state = deal.copilot;
   if (!state) return emptyCopilotState();
   return {
-    uwConfirmations: state.uwConfirmations ?? {},
     instructions: state.instructions ?? { ...EMPTY_INSTRUCTIONS },
     sellerRequests: state.sellerRequests ?? [],
     events: state.events ?? [],

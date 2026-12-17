@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDealStore } from "@/lib/mock-store";
 import { runMockExtraction, type ExtractionRequestPayload } from "@/lib/extraction";
 import { isPanelCarrierId } from "@/lib/carriers";
-import { ensureReferredOpenQuestions } from "@/lib/copilot/uw-prep";
 import type { Deal, Sector } from "@/lib/types";
 
 const VALID_SECTORS: readonly Sector[] = [
@@ -79,7 +78,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<{ deal: D
   const extraction = runMockExtraction(payload);
 
   const store = getDealStore();
-  const created = await store.create({
+  const deal = await store.create({
     organizationName: payload.organizationName,
     target: {
       companyName: payload.companyName,
@@ -107,10 +106,6 @@ export async function POST(request: NextRequest): Promise<NextResponse<{ deal: D
     distributionCarrierIds: Array.from(new Set(carrierIds)),
     fieldConfidence: extraction.fieldConfidence,
   });
-
-  // Underwriting call prep runs on the locked snapshot as soon as it exists.
-  const deal =
-    (await store.update(created.id, (current) => ensureReferredOpenQuestions(current)?.deal)) ?? created;
 
   return NextResponse.json({ deal }, { status: 201 });
 }

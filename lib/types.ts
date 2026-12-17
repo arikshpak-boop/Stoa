@@ -198,10 +198,7 @@ export interface UnderwritingOpenQuestion {
   askedAt: string;
   answer: string | null;
   answeredAt: string | null;
-  /**
-   * Set when the copilot raised this question because one of the 25 standard
-   * underwriting questions could not be answered from the data room.
-   */
+  /** Legacy marker on questions an earlier build raised automatically. No longer written. */
   briefingQuestionNumber?: number;
 }
 
