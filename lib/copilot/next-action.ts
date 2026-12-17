@@ -1,5 +1,4 @@
 import type { Deal } from "../types";
-import { COPILOT_ASKER_PREFIX, prepareUwAnswers, summarizeUwPrep } from "./uw-prep";
 
 /**
  * The single most useful thing to do on a deal right now. One card, not a
@@ -7,7 +6,7 @@ import { COPILOT_ASKER_PREFIX, prepareUwAnswers, summarizeUwPrep } from "./uw-pr
  */
 
 export interface NextAction {
-  kind: "RELEASE" | "ANSWER_CARRIER" | "ANSWER_REFERRED" | "CONFIRM_DRAFTS" | "REVIEW_BIDS" | "CHASE_BIDS" | "NONE";
+  kind: "RELEASE" | "ANSWER_CARRIER" | "REVIEW_BIDS" | "CHASE_BIDS" | "NONE";
   title: string;
   detail: string;
   href: string | null;
@@ -33,8 +32,7 @@ export function nextBestAction(deal: Deal): NextAction {
     };
   }
 
-  const openQuestions = (deal.underwritingQuestions ?? []).filter((q) => q.answer === null);
-  const fromCarriers = openQuestions.filter((q) => !q.askedBy.startsWith(COPILOT_ASKER_PREFIX));
+  const fromCarriers = (deal.underwritingQuestions ?? []).filter((q) => q.answer === null);
   if (fromCarriers.length > 0) {
     return {
       kind: "ANSWER_CARRIER",
@@ -42,27 +40,6 @@ export function nextBestAction(deal: Deal): NextAction {
       detail: `Asked by ${Array.from(new Set(fromCarriers.map((q) => q.askedBy))).join(", ")}. Carriers price tighter once these are answered.`,
       href: `${base}/underwriting-call`,
       cta: "Answer questions",
-    };
-  }
-
-  const summary = summarizeUwPrep(prepareUwAnswers(deal));
-  if (summary.referred > 0) {
-    return {
-      kind: "ANSWER_REFERRED",
-      title: `${plural(summary.referred, "standard question")} could not be answered from the data room`,
-      detail: "Answer them or upload the supporting documents before carriers ask.",
-      href: `${base}/underwriting-call`,
-      cta: "Open call prep",
-    };
-  }
-
-  if (summary.drafts > 0) {
-    return {
-      kind: "CONFIRM_DRAFTS",
-      title: `${plural(summary.drafts, "draft answer")} waiting for your confirmation`,
-      detail: "Carriers see them as the AI briefing until you confirm or edit them.",
-      href: `${base}/underwriting-call`,
-      cta: "Review drafts",
     };
   }
 

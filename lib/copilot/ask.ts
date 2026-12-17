@@ -15,8 +15,8 @@ import { copilotStateOf, type Citation, type CopilotInstructions, type CopilotSc
  */
 
 export const RELEVANCE_THRESHOLD = 0.34;
-const DEFAULT_CLOSENESS = 0.6;
-const DETAIL_CLOSENESS = 0.3;
+const CLOSENESS = 0.6;
+const STATEMENT_LIMIT = 3;
 
 type PassageTopic = "deal" | "documents" | "risk" | "underwriting-call" | "bids";
 
@@ -34,8 +34,6 @@ export interface AskStatement {
   text: string;
   citations: Citation[];
 }
-
-export type RefineAction = "SHORTEN" | "DETAIL" | "REGENERATE";
 
 export interface AskResult {
   status: "OK" | "NO_SOURCE";
@@ -266,16 +264,8 @@ function applyWordLimit(statements: AskStatement[], maxWords: number | null): As
   return kept;
 }
 
-const STATEMENT_LIMIT: Record<RefineAction | "DEFAULT", number> = {
-  DEFAULT: 3,
-  SHORTEN: 1,
-  DETAIL: 6,
-  REGENERATE: 3,
-};
-
 export interface AskOptions {
   screen?: CopilotScreen;
-  refine?: RefineAction;
   instructions?: CopilotInstructions;
 }
 
@@ -291,10 +281,9 @@ export function askDataRoom(deal: Deal, question: string, options: AskOptions = 
     .sort((a, b) => b.score - a.score || a.passage.id.localeCompare(b.passage.id));
 
   // Keep only passages close to the best match, so a strong answer is not
-  // padded with loosely related statements. "More detail" widens the net.
+  // padded with loosely related statements.
   const topScore = matched[0]?.score ?? 0;
-  const closeness = options.refine === "DETAIL" ? DETAIL_CLOSENESS : DEFAULT_CLOSENESS;
-  const ranked = matched.filter((entry) => entry.score >= topScore * closeness);
+  const ranked = matched.filter((entry) => entry.score >= topScore * CLOSENESS);
 
   const documentsSearched = citableDocuments(deal).length;
 
@@ -310,14 +299,13 @@ export function askDataRoom(deal: Deal, question: string, options: AskOptions = 
     };
   }
 
-  const limit = STATEMENT_LIMIT[options.refine ?? "DEFAULT"];
   const statements = applyWordLimit(
-    ranked.slice(0, limit).map(({ passage, score }) => ({
+    ranked.slice(0, STATEMENT_LIMIT).map(({ passage, score }) => ({
       passageId: passage.id,
       text: passage.text,
       citations: [{ ...passage.citation, relevanceScore: Math.round(score * 100) / 100 }],
     })),
-    options.refine === "DETAIL" ? null : instructions.maxWords,
+    instructions.maxWords,
   );
 
   return {

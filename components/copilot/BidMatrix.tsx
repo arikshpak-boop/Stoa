@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, FileText, Sparkles, X } from "lucide-react";
+import { Check, Sparkles, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency } from "@/lib/premium";
 import { formatDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -47,10 +45,7 @@ function bestIndex(columns: BidComparisonColumn[], pick: (c: BidComparisonColumn
 export function BidMatrix({ dealId, initialComparison, snapshotHash, version, canDecide }: BidMatrixProps) {
   const [comparison, setComparison] = useState(initialComparison);
   const [sliders, setSliders] = useState<Record<WeightKey, number>>({ price: 5, retention: 5, coverage: 5 });
-  const [memo, setMemo] = useState<string | null>(null);
-  const [memoBusy, setMemoBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const firstRender = useRef(true);
 
   // Server-rendered props are the source of truth after a decision refreshes the page.
@@ -104,35 +99,6 @@ export function BidMatrix({ dealId, initialComparison, snapshotHash, version, ca
     { label: "Exclusions requested", cell: (c) => String(c.exclusionCount), best: bestIndex(columns, (c) => c.exclusionCount, "low") },
   ];
 
-  async function draftMemo() {
-    setMemoBusy(true);
-    setError(null);
-    try {
-      const response = await fetch(`/api/v1/deals/${dealId}/bids/comparison/memo`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ weights: sliders }),
-      });
-      const data = (await response.json()) as { memo: string } | { error: string };
-      if (!response.ok || "error" in data) throw new Error("error" in data ? data.error : undefined);
-      setMemo(data.memo);
-    } catch (cause) {
-      setError(cause instanceof Error && cause.message ? cause.message : "The memo could not be drafted.");
-    } finally {
-      setMemoBusy(false);
-    }
-  }
-
-  function downloadMemo() {
-    if (memo === null) return;
-    const url = URL.createObjectURL(new Blob([memo], { type: "text/markdown" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "bid-recommendation-memo.md";
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
   return (
     <section aria-labelledby="bid-matrix-heading" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -146,10 +112,6 @@ export function BidMatrix({ dealId, initialComparison, snapshotHash, version, ca
               : "One bid so far. Ranking starts when a second bid arrives."}
           </p>
         </div>
-        <Button variant="outline" disabled={memoBusy} onClick={draftMemo}>
-          <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
-          Draft client memo
-        </Button>
       </div>
 
       {error && (
@@ -337,40 +299,6 @@ export function BidMatrix({ dealId, initialComparison, snapshotHash, version, ca
         </table>
       </div>
 
-      <Dialog open={memo !== null} onOpenChange={(open) => !open && setMemo(null)}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>Client recommendation memo</DialogTitle>
-            <DialogDescription>
-              A private draft in your name. Edit it freely; nothing is sent until you copy or download it.
-            </DialogDescription>
-          </DialogHeader>
-          <Textarea
-            rows={18}
-            value={memo ?? ""}
-            onChange={(event) => setMemo(event.target.value)}
-            className="font-mono text-xs leading-relaxed"
-            aria-label="Client recommendation memo"
-          />
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="neutral"
-              onClick={async () => {
-                await navigator.clipboard.writeText(memo ?? "");
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }}
-            >
-              <Copy className="mr-2 h-4 w-4" aria-hidden="true" />
-              {copied ? "Copied" : "Copy"}
-            </Button>
-            <Button onClick={downloadMemo}>
-              <Download className="mr-2 h-4 w-4" aria-hidden="true" />
-              Download
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }

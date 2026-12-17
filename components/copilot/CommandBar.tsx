@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import type { AskResult, RefineAction } from "@/lib/copilot/ask";
+import type { AskResult } from "@/lib/copilot/ask";
 import type { Citation, CopilotInstructions, CopilotScreen } from "@/lib/copilot/types";
 
 /**
@@ -25,12 +25,6 @@ const SCREEN_LABELS: Record<CopilotScreen, string> = {
   "underwriting-call": "Underwriting call",
   bids: "Bids",
 };
-
-const REFINE_LABELS: Array<{ action: RefineAction; label: string }> = [
-  { action: "SHORTEN", label: "Shorten" },
-  { action: "DETAIL", label: "More detail" },
-  { action: "REGENERATE", label: "Regenerate" },
-];
 
 function locate(pathname: string): { dealId: string; screen: CopilotScreen } | null {
   const match = pathname.match(/^\/deals\/([^/]+)(?:\/([^/]+))?/);
@@ -142,7 +136,7 @@ export function CommandBar() {
   }, [dealId]);
 
   const ask = useCallback(
-    async (text: string, refine?: RefineAction) => {
+    async (text: string) => {
       const trimmed = text.trim();
       if (!trimmed || !dealId) return;
       setLoading(true);
@@ -153,7 +147,7 @@ export function CommandBar() {
         const response = await fetch(`/api/v1/deals/${dealId}/copilot/ask`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: trimmed, screen, refine }),
+          body: JSON.stringify({ question: trimmed, screen }),
         });
         const data = (await response.json()) as AskResult | { error: string };
         if (!response.ok || "error" in data) {
@@ -288,8 +282,8 @@ export function CommandBar() {
               </div>
               <p className="text-xs text-muted-foreground">
                 {steeringSaved
-                  ? `Saved as version ${instructions?.version}. It applies to new answers and to draft underwriting answers.`
-                  : "Applies to answers here and to draft underwriting answers. Confirmed answers are never changed."}
+                  ? `Saved as version ${instructions?.version}. It applies to new answers on this deal.`
+                  : "Applies to the copilot's answers on this deal."}
               </p>
             </div>
           )}
@@ -353,13 +347,6 @@ export function CommandBar() {
                     the platform reports.
                     {result.instructionsVersion > 0 && ` Steering version ${result.instructionsVersion} applied.`}
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    {REFINE_LABELS.map(({ action, label }) => (
-                      <Button key={action} size="sm" variant="neutral" onClick={() => asked && ask(asked, action)}>
-                        {label}
-                      </Button>
-                    ))}
-                  </div>
                 </div>
               )}
 

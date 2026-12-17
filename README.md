@@ -57,10 +57,9 @@ AI-assisted activities for the deal maker, built on one shared service (`lib/cop
   deal as the copilot understood it.
 - **Ask the data room**: the command bar (Ctrl/Cmd+K on any deal screen) answers with cited
   statements or returns `NO_SOURCE` with no generated text.
-- **Underwriting call prep**: the 25 standard answers are `AI_DRAFT` until the deal maker
-  confirms them; carriers see drafts labelled "AI briefing" and confirmed ones as verified. Referred questions are
-  raised as open questions automatically.
-- **Bid comparison**: a normalized matrix, a weighted ranking, a client memo draft, and a
+- **Ask on the underwriting call**: a free-text question box at the top of the deal maker's
+  Underwriting Call page, using the same engine as the command bar.
+- **Bid comparison**: a normalized matrix, a weighted ranking, and a
   review screen in front of Accept and Decline.
 
 Accepting a bid needs an explicit human confirmation on a review screen. Every copilot action writes an append-only `CopilotEvent`
@@ -68,15 +67,13 @@ Accepting a bid needs an explicit human confirmation on a review screen. Every c
 
 Routes (all under `/api/v1/deals/:dealId`, deal-maker roles only):
 `copilot/briefing`, `copilot/ask`, `copilot/instructions`, `copilot/next-action`,
-`copilot/events`, `copilot/seller-requests`, `verification/release`, `uw-call/prep`, `uw-call/questions/:n/confirm`,
-`uw-call/categories/:category/confirm`, `bids/comparison`, `bids/comparison/memo`,
+`copilot/events`, `copilot/seller-requests`, `verification/release`, `bids/comparison`,
 `bids/:bidId/decision`.
 
 **Mock scope.** Like the rest of the platform, the copilot engine is deterministic
 (`COPILOT_ENGINE_VERSION = "stoa-copilot-mock-1"`): no model is called and no document text is
 stored, so "ask" retrieves over the structured deal data (extracted fields, risk matrix,
-exclusions, bids, answered questions), and the underwriting drafts come from the template
-engine in `lib/underwriting.ts`. The contracts (citation, statuses, gates, events) are the real
+exclusions, bids, answered questions). The contracts (citation, statuses, gates, events) are the real
 ones a model-backed engine would plug into.
 
 ## Immutability Model
