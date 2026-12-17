@@ -16,26 +16,6 @@ export const COPILOT_ENGINE_VERSION = "stoa-copilot-mock-1";
 
 export type FieldKey = keyof Deal["extractedFields"];
 
-/** Confidence bands from the Extraction Layer Spec, section 7.2. */
-export type FieldConfidenceBand = "AUTO_ACCEPT" | "SOFT_ACCEPT" | "REVIEW_REQUIRED" | "EXTRACTION_FAILED";
-
-export type FieldDecisionAction = "CONFIRM" | "EDIT" | "REJECT";
-
-export type FieldResolution = "CONFIRMED" | "HUMAN_OVERRIDE" | "REJECTED";
-
-export interface FieldDecision {
-  fieldKey: FieldKey;
-  action: FieldDecisionAction;
-  resolution: FieldResolution;
-  /** The value the extraction produced, kept even after a human override. */
-  originalValue: string | number;
-  /** The value now in force. Null when the field was rejected. */
-  value: string | number | null;
-  reason?: string;
-  decidedBy: string;
-  decidedAt: string;
-}
-
 /**
  * Where a statement comes from. "document" points at a data room file that
  * passed the classification gate; "platform" points at a report the
@@ -56,7 +36,6 @@ export interface Citation {
 export type CopilotEventType =
   | "ASK"
   | "REFINE"
-  | "FIELD_DECISION"
   | "VERIFICATION_SUBMIT"
   | "UW_PREP"
   | "UW_CONFIRM"
@@ -111,7 +90,6 @@ export interface SellerRequest {
 }
 
 export interface DealCopilotState {
-  fieldDecisions: Partial<Record<FieldKey, FieldDecision>>;
   uwConfirmations: Record<string, UwConfirmation>;
   instructions: CopilotInstructions;
   sellerRequests: SellerRequest[];
@@ -128,7 +106,6 @@ export const EMPTY_INSTRUCTIONS: CopilotInstructions = {
 
 export function emptyCopilotState(): DealCopilotState {
   return {
-    fieldDecisions: {},
     uwConfirmations: {},
     instructions: { ...EMPTY_INSTRUCTIONS },
     sellerRequests: [],
@@ -141,7 +118,6 @@ export function copilotStateOf(deal: Deal): DealCopilotState {
   const state = deal.copilot;
   if (!state) return emptyCopilotState();
   return {
-    fieldDecisions: state.fieldDecisions ?? {},
     uwConfirmations: state.uwConfirmations ?? {},
     instructions: state.instructions ?? { ...EMPTY_INSTRUCTIONS },
     sellerRequests: state.sellerRequests ?? [],

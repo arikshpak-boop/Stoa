@@ -3,7 +3,6 @@ import { getDealStore } from "@/lib/mock-store";
 import { runMockExtraction, type ExtractionRequestPayload } from "@/lib/extraction";
 import { isPanelCarrierId } from "@/lib/carriers";
 import { ensureReferredOpenQuestions } from "@/lib/copilot/uw-prep";
-import { submissionBlockers } from "@/lib/copilot/verification";
 import type { Deal, Sector } from "@/lib/types";
 
 const VALID_SECTORS: readonly Sector[] = [
@@ -101,8 +100,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<{ deal: D
       signingDate: extraction.signingDate,
       scheduledClosingDate: extraction.scheduledClosingDate,
     },
-    // Created as a draft; released below only if no field needs a person.
-    status: "Draft",
+    status: "Submitted",
     documents: payload.documents,
     missingDisclosuresByWarranty: extraction.missingDisclosuresByWarranty,
     bids: [],
@@ -110,16 +108,9 @@ export async function POST(request: NextRequest): Promise<NextResponse<{ deal: D
     fieldConfidence: extraction.fieldConfidence,
   });
 
-  // Hard gate: a submission with unresolved low-confidence fields stays a
-  // draft, invisible to carriers, until the deal maker resolves them in the
-  // Verification Workspace. A clean extraction is released straight away and
-  // underwriting call prep runs on the locked snapshot.
+  // Underwriting call prep runs on the locked snapshot as soon as it exists.
   const deal =
-    (await store.update(created.id, (current) => {
-      if (submissionBlockers(current).length > 0) return undefined;
-      const released: Deal = { ...current, status: "Submitted" };
-      return ensureReferredOpenQuestions(released)?.deal ?? released;
-    })) ?? created;
+    (await store.update(created.id, (current) => ensureReferredOpenQuestions(current)?.deal)) ?? created;
 
   return NextResponse.json({ deal }, { status: 201 });
 }
